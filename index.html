@@ -73,19 +73,8 @@ footer { padding: 12px 4px 0; font-size: 12px; line-height: 1.6; color: var(--di
   </section>
 </main>
 <div class="bar">
-  <a class="btn" id="go" href="prompt:테마 랭킹 미니앱에 최신 순위를 받아 줘. (앱 저장값 theme_guide 순서대로)">최신 순위 받기</a>
+  <a class="btn" id="go" href="prompt:테마 랭킹 미니앱의 순위를 새로 받아 줘. https://10bagger.net/data/theme_top10.json 을 읽고, 받은 JSON에 지금 시각을 fetched_at(시간대 포함 ISO 8601)으로 더해서 앱 저장값 theme_ranking에 넣어 줘. 순위와 숫자는 바꾸지 마. 읽지 못하면 theme_ranking은 그대로 두고 저장값 theme_error에 지금 시각을 넣어 줘.">최신 순위 받기</a>
 </div>
-
-<!-- 피클이 따르는 순서. 앱을 열 때마다 저장값 theme_guide에도 넣는다. -->
-<script type="text/plain" id="guide">
-[최신 순위 받기]
-1. https://10bagger.net/data/agent_summary.json 을 GET으로 읽습니다. 로그인은 필요 없습니다.
-2. 응답에서 themes 하나만 꺼냅니다(as_of, stale, top). top은 앞의 10개만 남깁니다.
-   값은 받은 그대로 두고, 지금 시각을 fetched_at(ISO 8601, 시간대 포함)으로 더합니다.
-3. 그 JSON을 문자열로 이 미니앱의 저장값(localStorage) theme_ranking에 넣습니다.
-4. 읽지 못했거나 top이 비어 있거나 10개가 다 보이지 않으면 theme_ranking은 건드리지 않고, 지금 시각(ISO 8601, 시간대 포함)을 저장값 theme_error에 넣습니다.
-5. 순위와 숫자를 다시 정렬하거나 계산하거나 추측하지 않습니다. 종목 이름, 가격, 매수·매도 의견은 더하지 않습니다.
-</script>
 
 <script>
 (function () {
@@ -101,7 +90,7 @@ footer { padding: 12px 4px 0; font-size: 12px; line-height: 1.6; color: var(--di
     var d = parse(text);
     if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d.as_of) || !Array.isArray(d.top) || !d.top.length) return null;
     var themes = d.top.slice(0, 10).map(function (t) {
-      return t && { rank: t.rank, name: t.name && t.name.ko, avg_return_pct: t.avg_return_pct, member_count: t.member_count };
+      return t && { rank: t.rank, name: t.name, avg_return_pct: t.avg_return_pct, member_count: t.member_count };
     });
     var ok = themes.every(function (t) {
       return t && Number.isInteger(t.rank) && typeof t.name === 'string' && t.name.trim() &&
@@ -146,7 +135,6 @@ footer { padding: 12px 4px 0; font-size: 12px; line-height: 1.6; color: var(--di
   function render() {
     var raw = read('theme_ranking'), error = read('theme_error');
     var fresh = ranking(raw);
-    if (fresh) write('theme_last_good', raw);
     var data = fresh || ranking(read('theme_last_good'));
     var asked = parse(read('theme_asked'));
     var waiting = asked && asked.ranking === raw && asked.error === error;
@@ -171,10 +159,11 @@ footer { padding: 12px 4px 0; font-size: 12px; line-height: 1.6; color: var(--di
     $('go').textContent = waiting || failed ? '다시 받기' : '최신 순위 받기';
   }
 
-  write('theme_guide', $('guide').textContent.trim());
-  // 링크 이동은 막지 않는다. 언제 눌렀는지만 적어 두고, 값이 바뀌면 받은 것으로 본다.
+  // 저장은 버튼을 누를 때만 한다. 링크 이동은 막지 않고, 누른 뒤 값이 바뀌면 받은 것으로 본다.
   $('go').addEventListener('click', function () {
-    write('theme_asked', JSON.stringify({ at: Date.now(), ranking: read('theme_ranking'), error: read('theme_error') }));
+    var raw = read('theme_ranking');
+    if (ranking(raw)) write('theme_last_good', raw);
+    write('theme_asked', JSON.stringify({ at: Date.now(), ranking: raw, error: read('theme_error') }));
     setTimeout(render, 0);
   });
   window.addEventListener('storage', render);
