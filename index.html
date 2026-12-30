@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>오늘의 테마 랭킹</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9faf8; --line: rgba(27,29,25,.08);
+  --main: #1b1e1b; --sub: #424b43; --dim: #626e64;
+  --brand: #62da74; --on-brand: #0b1a0e; --focus: #1d7e2c;
+  --warn: #a45110; --warn-bg: rgba(242,146,74,.12);
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body {
+  display: flex; flex-direction: column; background: var(--page); color: var(--main);
+  font-family: "Noto Sans KR", "Apple SD Gothic Neo", system-ui, sans-serif;
+  word-break: keep-all; -webkit-font-smoothing: antialiased;
+}
+[hidden] { display: none !important; }
+main { flex: 1; min-height: 0; overflow-y: auto; width: 100%; max-width: 560px; margin: 0 auto; padding: 20px 16px 12px; }
+.date { font-size: 13px; color: var(--dim); }
+h1 { font-size: 22px; line-height: 1.35; font-weight: 700; letter-spacing: -.02em; }
+header { padding: 0 4px 12px; }
+.note { margin-bottom: 12px; padding: 12px 14px; border-radius: 12px; font-size: 14px; line-height: 1.5; background: rgba(27,29,25,.05); color: var(--sub); }
+.note.warn { background: var(--warn-bg); color: var(--warn); }
+.tiles { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.tile {
+  grid-column: span 2; min-width: 0; min-height: 92px; padding: 10px; border-radius: 12px;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 4px;
+  background: rgba(98,218,116,var(--a));
+}
+.tile.down { background: rgba(240,123,114,var(--a)); }
+.tile:nth-child(1) { grid-column: span 6; min-height: 112px; padding: 14px; }
+.tile:nth-child(2), .tile:nth-child(3) { grid-column: span 3; }
+.tile:nth-child(10) { grid-column: span 6; min-height: 56px; flex-direction: row; align-items: center; }
+.name { min-width: 0; font-size: 14px; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.tile:nth-child(1) .name { font-size: 24px; font-weight: 700; }
+.value { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; font-variant-numeric: tabular-nums; }
+.tile:nth-child(10) .value { flex: none; }
+.pct { font-size: 15px; font-weight: 700; }
+.tile:nth-child(1) .pct { font-size: 22px; }
+.count { font-size: 12px; color: var(--sub); }
+.tile:nth-child(1) .count { font-size: 14px; }
+footer { padding: 12px 4px 0; font-size: 12px; line-height: 1.6; color: var(--dim); }
+#empty { min-height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 0 12px 40px; }
+#empty h2 { font-size: 26px; line-height: 1.35; letter-spacing: -.02em; }
+#empty p { margin-top: 12px; font-size: 15px; line-height: 1.6; color: var(--sub); }
+.bar { flex: none; border-top: 1px solid var(--line); padding: 10px 16px calc(16px + env(safe-area-inset-bottom)); }
+.btn {
+  display: flex; align-items: center; justify-content: center; width: 100%; max-width: 528px; height: 48px; margin: 0 auto;
+  border-radius: 999px; background: var(--brand); color: var(--on-brand); font-size: 16px; font-weight: 700; text-decoration: none;
+}
+.btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <p class="note" id="note" role="status" hidden></p>
+  <section id="ranking" hidden>
+    <header><p class="date" id="date"></p><h1>테마 랭킹</h1></header>
+    <ol class="tiles" id="tiles"></ol>
+    <footer>
+      <p>색이 진할수록 등락 폭이 커요. 종목 수를 반영해 순위를 매겨서 평균 등락률 순서와 다를 수 있어요.</p>
+      <p>출처: 10Bagger. 투자 조언이 아니에요.</p>
+    </footer>
+  </section>
+  <section id="empty" hidden>
+    <h2>오늘 어떤 테마가<br>올랐는지 볼까요?</h2>
+    <p>버튼을 누르면 피클이 10Bagger에서 상위 10개 테마를 읽어 와요.</p>
+  </section>
+</main>
+<div class="bar">
+  <a class="btn" id="go" href="prompt:테마 랭킹 미니앱에 최신 순위를 받아 줘. (앱 저장값 theme_guide 순서대로)">최신 순위 받기</a>
+</div>
+
+<!-- 피클이 따르는 순서. 앱을 열 때마다 저장값 theme_guide에도 넣는다. -->
+<script type="text/plain" id="guide">
+[최신 순위 받기]
+1. https://10bagger.net/data/agent_summary.json 을 GET으로 읽습니다. 로그인은 필요 없습니다.
+2. 응답에서 themes 하나만 꺼냅니다(as_of, stale, top). top은 앞의 10개만 남깁니다.
+   값은 받은 그대로 두고, 지금 시각을 fetched_at(ISO 8601, 시간대 포함)으로 더합니다.
+3. 그 JSON을 문자열로 이 미니앱의 저장값(localStorage) theme_ranking에 넣습니다.
+4. 읽지 못했거나 top이 비어 있거나 10개가 다 보이지 않으면 theme_ranking은 건드리지 않고, 지금 시각(ISO 8601, 시간대 포함)을 저장값 theme_error에 넣습니다.
+5. 순위와 숫자를 다시 정렬하거나 계산하거나 추측하지 않습니다. 종목 이름, 가격, 매수·매도 의견은 더하지 않습니다.
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var WAIT_MS = 5 * 60 * 1000;
+  var $ = function (id) { return document.getElementById(id); };
+  function read(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+  function write(key, value) { try { localStorage.setItem(key, value); } catch (e) { /* 저장이 막혀도 화면은 보여 준다 */ } }
+  function parse(text) { try { return JSON.parse(text); } catch (e) { return null; } }
+
+  // 저장값은 피클이 넣으므로, 모양이 맞는 것만 화면에 쓴다.
+  function ranking(text) {
+    var d = parse(text);
+    if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d.as_of) || !Array.isArray(d.top) || !d.top.length) return null;
+    var themes = d.top.slice(0, 10).map(function (t) {
+      return t && { rank: t.rank, name: t.name && t.name.ko, avg_return_pct: t.avg_return_pct, member_count: t.member_count };
+    });
+    var ok = themes.every(function (t) {
+      return t && Number.isInteger(t.rank) && typeof t.name === 'string' && t.name.trim() &&
+        Number.isFinite(t.avg_return_pct) && Number.isInteger(t.member_count);
+    });
+    return ok ? { as_of: d.as_of, stale: d.stale === true, fetched_at: d.fetched_at, themes: themes } : null;
+  }
+
+  function dayText(iso) {
+    var p = iso.split('-').map(Number);
+    return (p[0] === new Date().getFullYear() ? '' : p[0] + '년 ') + p[1] + '월 ' + p[2] + '일';
+  }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+
+  function drawTiles(themes) {
+    var sizes = themes.map(function (t) { return Math.abs(t.avg_return_pct); });
+    var min = Math.min.apply(null, sizes), max = Math.max.apply(null, sizes);
+    var list = $('tiles');
+    list.textContent = '';
+    themes.forEach(function (t, i) {
+      var pct = t.avg_return_pct;
+      var tile = el('li', 'tile' + (pct < 0 ? ' down' : ''));
+      tile.style.setProperty('--a', (max > min ? 0.18 + 0.58 * (sizes[i] - min) / (max - min) : 0.4).toFixed(2));
+      var value = el('span', 'value');
+      value.append(el('span', 'pct', (pct > 0 ? '+' : '') + pct.toFixed(2) + '%'), el('span', 'count', t.member_count + '종목'));
+      tile.append(el('span', 'name', t.rank + '. ' + t.name), value);
+      list.append(tile);
+    });
+  }
+
+  function showNote(text, warn) {
+    $('note').hidden = !text;
+    if ($('note').textContent !== text) $('note').textContent = text;
+    $('note').className = 'note' + (warn ? ' warn' : '');
+  }
+
+  function render() {
+    var raw = read('theme_ranking'), error = read('theme_error');
+    var fresh = ranking(raw);
+    if (fresh) write('theme_last_good', raw);
+    var data = fresh || ranking(read('theme_last_good'));
+    var asked = parse(read('theme_asked'));
+    var waiting = asked && asked.ranking === raw && asked.error === error;
+    var failed = (raw && !fresh) || (error && !(data && Date.parse(data.fetched_at) >= Date.parse(error)));
+
+    $('ranking').hidden = !data;
+    $('empty').hidden = !!data;
+    if (data) {
+      $('date').textContent = dayText(data.as_of) + ' 장 마감 기준';
+      drawTiles(data.themes);
+    }
+
+    if (waiting && Date.now() - asked.at < WAIT_MS) {
+      showNote('피클이 순위를 읽으면 여기에 바로 보여요. 채팅으로 넘어가지 않으면 피클에게 “테마 랭킹 새로 받아 줘”라고 말해 주세요.');
+    } else if (waiting || failed) {
+      showNote('최신 순위를 받지 못했어요.' + (data ? ' ' + dayText(data.as_of) + ' 순위를 보여드려요.' : ' 다시 받아 주세요.'), true);
+    } else if (data && data.stale) {
+      showNote('기준일이 오래됐어요. 10Bagger 데이터가 갱신되면 다시 받을 수 있어요.', true);
+    } else {
+      showNote('');
+    }
+    $('go').textContent = waiting || failed ? '다시 받기' : '최신 순위 받기';
+  }
+
+  write('theme_guide', $('guide').textContent.trim());
+  // 링크 이동은 막지 않는다. 언제 눌렀는지만 적어 두고, 값이 바뀌면 받은 것으로 본다.
+  $('go').addEventListener('click', function () {
+    write('theme_asked', JSON.stringify({ at: Date.now(), ranking: read('theme_ranking'), error: read('theme_error') }));
+    setTimeout(render, 0);
+  });
+  window.addEventListener('storage', render);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); });
+  setInterval(function () { if (!document.hidden && read('theme_asked')) render(); }, 3000);
+  render();
+})();
+</script>
+</body>
+</html>
