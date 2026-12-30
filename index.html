@@ -73,7 +73,7 @@ footer { padding: 12px 4px 0; font-size: 12px; line-height: 1.6; color: var(--di
   </section>
 </main>
 <div class="bar">
-  <a class="btn" id="go" href="prompt:테마 랭킹 미니앱의 순위를 새로 받아 줘. https://10bagger.net/data/theme_top10.json 을 읽고, 받은 JSON에 지금 시각을 fetched_at(시간대 포함 ISO 8601)으로 더해서 앱 저장값 theme_ranking에 넣어 줘. 순위와 숫자는 바꾸지 마. 읽지 못하면 theme_ranking은 그대로 두고 저장값 theme_error에 지금 시각을 넣어 줘.">최신 순위 받기</a>
+  <a class="btn" id="go" href="prompt:테마 랭킹 받아 줘. https://10bagger.net/data/theme_top10.json 에 fetched_at(현재 시각) 더해 theme_ranking에 저장(실패는 theme_error)">최신 순위 받기</a>
 </div>
 
 <script>
@@ -83,6 +83,7 @@ footer { padding: 12px 4px 0; font-size: 12px; line-height: 1.6; color: var(--di
   var $ = function (id) { return document.getElementById(id); };
   function read(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
   function write(key, value) { try { localStorage.setItem(key, value); } catch (e) { /* 저장이 막혀도 화면은 보여 준다 */ } }
+  function drop(key) { try { localStorage.removeItem(key); } catch (e) { /* 위와 같다 */ } }
   function parse(text) { try { return JSON.parse(text); } catch (e) { return null; } }
 
   // 저장값은 피클이 넣으므로, 모양이 맞는 것만 화면에 쓴다.
@@ -163,7 +164,8 @@ footer { padding: 12px 4px 0; font-size: 12px; line-height: 1.6; color: var(--di
   $('go').addEventListener('click', function () {
     var raw = read('theme_ranking');
     if (ranking(raw)) write('theme_last_good', raw);
-    write('theme_asked', JSON.stringify({ at: Date.now(), ranking: raw, error: read('theme_error') }));
+    drop('theme_error');
+    write('theme_asked', JSON.stringify({ at: Date.now(), ranking: raw, error: null }));
     setTimeout(render, 0);
   });
   window.addEventListener('storage', render);

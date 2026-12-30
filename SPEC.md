@@ -29,10 +29,10 @@
 
 ## 버튼
 
-링크로 만들고, 주소는 아래와 같아요.
+링크로 만들고, 주소는 아래와 같아요. 피클이 한 줄 120자까지만 받아서 그 안으로 줄였어요. `fetched_at`은 빼지 마세요.
 
 ```text
-prompt:테마 랭킹 미니앱의 순위를 새로 받아 줘. https://10bagger.net/data/theme_top10.json 을 읽고, 받은 JSON에 지금 시각을 fetched_at(시간대 포함 ISO 8601)으로 더해서 앱 저장값 theme_ranking에 넣어 줘. 순위와 숫자는 바꾸지 마. 읽지 못하면 theme_ranking은 그대로 두고 저장값 theme_error에 지금 시각을 넣어 줘.
+prompt:테마 랭킹 받아 줘. https://10bagger.net/data/theme_top10.json 에 fetched_at(현재 시각) 더해 theme_ranking에 저장(실패는 theme_error)
 ```
 
 ## 상태
@@ -49,7 +49,7 @@ prompt:테마 랭킹 미니앱의 순위를 새로 받아 줘. https://10bagger.
 
 ## 지킬 것
 
-- 앱을 열 때는 아무것도 저장하지 않아요. 버튼을 누를 때만 `theme_asked`와 `theme_last_good`을 저장해요.
+- 앱을 열 때는 아무것도 저장하지 않아요. 버튼을 누를 때만 `theme_asked`(누른 시각, 그때의 `theme_ranking`)와 `theme_last_good`을 저장하고, 지난 `theme_error`를 지워요. 그래야 다시 받은 뒤에 실패 안내가 남지 않아요.
 - 저장값은 글자로만 화면에 넣어요. HTML로 해석하지 않아요.
 - 다시 정렬하거나 추측하지 않아요. 종목 이름, 종목 가격, 매수·매도 표현, 오른 이유, 외부 링크를 넣지 않아요.
 
