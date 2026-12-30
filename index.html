@@ -48,12 +48,16 @@ footer { padding: 12px 4px 0; font-size: 12px; line-height: 1.6; color: var(--di
 #empty { min-height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 0 12px 40px; }
 #empty h2 { font-size: 26px; line-height: 1.35; letter-spacing: -.02em; }
 #empty p { margin-top: 12px; font-size: 15px; line-height: 1.6; color: var(--sub); }
+.link {
+  align-self: flex-start; min-height: 44px; margin-top: 12px; padding: 0; border: 0; background: none;
+  color: var(--sub); font: inherit; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
 .bar { flex: none; border-top: 1px solid var(--line); padding: 10px 16px calc(16px + env(safe-area-inset-bottom)); }
 .btn {
   display: flex; align-items: center; justify-content: center; width: 100%; max-width: 528px; height: 48px; margin: 0 auto;
   border-radius: 999px; background: var(--brand); color: var(--on-brand); font-size: 16px; font-weight: 700; text-decoration: none;
 }
-.btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.btn:focus-visible, .link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -70,6 +74,7 @@ footer { padding: 12px 4px 0; font-size: 12px; line-height: 1.6; color: var(--di
   <section id="empty" hidden>
     <h2>오늘 어떤 테마가<br>올랐는지 볼까요?</h2>
     <p>버튼을 누르면 피클이 10Bagger에서 상위 10개 테마를 읽어 와요.</p>
+    <button class="link" id="show-sample" type="button">예시 화면 보기</button>
   </section>
 </main>
 <div class="bar">
@@ -80,6 +85,9 @@ footer { padding: 12px 4px 0; font-size: 12px; line-height: 1.6; color: var(--di
 (function () {
   'use strict';
   var WAIT_MS = 5 * 60 * 1000;
+  // 예시 화면용 실제 순위. 저장하지 않고 화면에만 쓴다.
+  var SAMPLE = '{"as_of":"2026-12-30","top":[{"rank":1,"name":"CDMO","avg_return_pct":10.58,"member_count":6},{"rank":2,"name":"양극재","avg_return_pct":8.87,"member_count":5},{"rank":3,"name":"블록체인","avg_return_pct":7.63,"member_count":13},{"rank":4,"name":"의료AI","avg_return_pct":7.52,"member_count":24},{"rank":5,"name":"사이버 보안","avg_return_pct":6.76,"member_count":40},{"rank":6,"name":"바이오시밀러","avg_return_pct":6.4,"member_count":10},{"rank":7,"name":"AI의료","avg_return_pct":7.13,"member_count":16},{"rank":8,"name":"모더나(MODERNA)","avg_return_pct":8.78,"member_count":6},{"rank":9,"name":"오가노이드","avg_return_pct":5.8,"member_count":10},{"rank":10,"name":"캔서문샷","avg_return_pct":5.84,"member_count":11}]}';
+  var showingSample = false;
   var $ = function (id) { return document.getElementById(id); };
   function read(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
   function write(key, value) { try { localStorage.setItem(key, value); } catch (e) { /* 저장이 막혀도 화면은 보여 준다 */ } }
@@ -141,11 +149,14 @@ footer { padding: 12px 4px 0; font-size: 12px; line-height: 1.6; color: var(--di
     var waiting = asked && asked.ranking === raw && asked.error === error;
     var failed = (raw && !fresh) || (error && !(data && Date.parse(data.fetched_at) >= Date.parse(error)));
 
-    $('ranking').hidden = !data;
-    $('empty').hidden = !!data;
-    if (data) {
-      $('date').textContent = dayText(data.as_of) + ' 장 마감 기준';
-      drawTiles(data.themes);
+    if (data) showingSample = false;
+    var shown = data || (showingSample ? ranking(SAMPLE) : null);
+
+    $('ranking').hidden = !shown;
+    $('empty').hidden = !!shown;
+    if (shown) {
+      $('date').textContent = (showingSample ? '예시 · ' : '') + dayText(shown.as_of) + ' 장 마감 기준';
+      drawTiles(shown.themes);
     }
 
     if (waiting && Date.now() - asked.at < WAIT_MS) {
@@ -168,6 +179,7 @@ footer { padding: 12px 4px 0; font-size: 12px; line-height: 1.6; color: var(--di
     write('theme_asked', JSON.stringify({ at: Date.now(), ranking: raw, error: null }));
     setTimeout(render, 0);
   });
+  $('show-sample').addEventListener('click', function () { showingSample = true; render(); });
   window.addEventListener('storage', render);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); });
   setInterval(function () { if (!document.hidden && read('theme_asked')) render(); }, 3000);
